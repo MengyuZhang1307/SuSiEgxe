@@ -69,11 +69,43 @@
 #'   estimated prior variance becomes unreasonably large (comparing with
 #'   100 * max(abs(chi-square))^2).
 #'
+#' @param R_finite The number of samples in the reference panel used to
+#'   compute \code{R}. When given, the fit allows for the sampling error of
+#'   \code{R}: the sampling covariance of each SNP's residual is increased by
+#'   \code{1/R_finite} times a term that grows with the signal
+#'   predicted at that SNP by the other effects. This is the 2-df version of
+#'   the \code{R_finite} option of susieR 2.0. The default, \code{NULL},
+#'   treats \code{R} as exact (the behaviour of version 0.2.0). With
+#'   \code{R_finite}, the ELBO is not reported and convergence follows
+#'   susieR 2.0: the fit stops when neither \code{alpha} nor the PIPs change
+#'   by more than \code{tol} (default \code{1e-4} in this case), or when it
+#'   cycles with a period of up to 5 iterations (\code{alpha} is then
+#'   averaged over the cycle; see \code{convergence_reason} in the output).
+#'
+#'   \code{Inf} drops the finite-panel term; \code{FALSE} is the same as \code{NULL}.
+#'   Note that the variance formula is the one of susieR 2.0, which treats
+#'   \code{R} like a sample covariance matrix; for a correlation matrix it
+#'   overstates the error at SNPs in high LD with the other effects, so the
+#'   correction is conservative there.
+#'
 #' @param \dots Other parameters to be passed to
 #' \code{\link{susie_suff_stat_gxe}}.
 #'
 #' @return A \code{"susie"} object with the following
 #'   elements:
+#'
+#' \item{R_finite_diagnostics}{Only when \code{R_finite} is given: a list
+#'   with \code{B} (the panel size), \code{effective_rank} and \code{r_over_B}
+#'   (effective rank of \code{R} divided by \code{B}), \code{p}, \code{Rhat_diag_deviation} (\code{|R_jj - 1|}),
+#'   \code{bf_attenuation} (how much the correction lowered the log Bayes
+#'   factors: per SNP, and per credible set as \code{cs_max},
+#'   \code{cs_weighted}, \code{cs_label}) and \code{R_sensitivity_flag}
+#'   (\code{TRUE} when a credible set has \code{cs_max >= 30}, the
+#'   threshold of susieR 2.0; note that it was set for 1-df Bayes factors),
+#'   \code{R_reliability_flag} (the same flag, named as in susieR 2.0), and
+#'   \code{per_variable_penalty} (relative increase of each SNP's sampling
+#'   variance at the last update, averaged over the G and GxE dimensions;
+#'   values up to about 0.2 mean little loss of power).}
 #'
 #' \item{alpha}{An L by p matrix of posterior inclusion probabilites.}
 #'
@@ -124,7 +156,11 @@ susie_rss_gxe = function (z, R, n, bhat, bhat_gxe, shat, shat_gxe, covhat = NULL
                       z_ld_weight = 0,
                       estimate_residual_variance = FALSE,
                       prior_variance = matrix(c(50, 1, 1, 50), ncol = 2),
-                      check_prior = TRUE, ...) {
+                      check_prior = TRUE, R_finite = NULL,
+                      ...) {
+  # R_finite = FALSE means "off", as in susieR.
+  if (identical(R_finite,FALSE))
+    R_finite = NULL
 
   # if (estimate_residual_variance)
   #   warning_message("For estimate_residual_variance = TRUE, please check ",
@@ -218,7 +254,9 @@ susie_rss_gxe = function (z, R, n, bhat, bhat_gxe, shat, shat_gxe, covhat = NULL
     s = susie_suff_stat_gxe(XtX = XtX, XtZ = XtZ, ZtZ = ZtZ, Xty = dS_inv$Kty,n = 2,yty = 1,
                         scaled_prior_variance = prior_variance,
                         estimate_residual_variance = estimate_residual_variance,
-                        standardize = FALSE,check_prior = check_prior,...)
+                        standardize = FALSE,check_prior = check_prior,
+                        ld_R = if (is.null(R_finite)) NULL else R,
+                        R_finite = R_finite,...)
   } else {
     stop("n is not used")
     # The sample size (n) is provided, so use PVE-adjusted z-scores.

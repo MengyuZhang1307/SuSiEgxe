@@ -11,7 +11,8 @@ single_effect_regression_ss_gxe(
   residual_variance = 1,
   prior_weights = NULL,
   optimize_V = c("none", "optim", "uniroot", "EM", "simple"),
-  check_null_threshold = 0
+  check_null_threshold = 0,
+  shat2 = NULL
 )
 }
 \arguments{

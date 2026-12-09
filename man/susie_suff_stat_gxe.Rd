@@ -39,6 +39,8 @@ susie_suff_stat_gxe(
   refine = FALSE,
   check_prior = FALSE,
   n_purity = 100,
+  ld_R = NULL,
+  R_finite = NULL,
   ...
 )
 }
@@ -92,6 +94,10 @@ estimated prior variance becomes unreasonably large (comparing with
 
 \item{n_purity}{Passed as argument \code{n_purity} to
 \code{\link{susie_get_cs}}.}
+
+\item{ld_R, R_finite}{Used by \code{\link{susie_rss_gxe}} for the
+finite-panel correction; see there. \code{ld_R} is the p by p LD
+matrix from which \code{XtX}, \code{XtZ} and \code{ZtZ} were built.}
 
 \item{...}{Additional arguments to provide backward compatibility
 with earlier versions of \code{susie_suff_stat}.}

@@ -176,7 +176,7 @@ susie_get_cs = function (res, X = NULL, Xcorr = NULL, coverage = 0.95,
   null_index = 0
   include_idx = rep(TRUE,nrow(res$alpha))
   if (!is.null(res$null_index)) null_index = res$null_index
-    if (is.numeric(unlist(res$V))) include_idx = unlist(lapply(res$V, function(x) {x[1,1] > 1e-9 & x[2,2] > 1e-9}))
+    if (is.numeric(unlist(res$V))) include_idx = unlist(lapply(res$V, function(x) {max(x[1,1],x[2,2]) > 1e-9}))
   # L x P binary matrix.
   status = in_CS(res$alpha,coverage)
 
@@ -262,7 +262,7 @@ susie_get_pip = function (res, prune_by_cs = FALSE, prior_tol = 1e-9) {
 
     # Drop the single-effects with estimated prior of zero.
     if (is.numeric(unlist(res$V)))
-      include_idx = which(unlist(lapply(res$V, function(x) {x[1,1] > prior_tol & x[2,2] > prior_tol})))
+      include_idx = which(unlist(lapply(res$V, function(x) {max(x[1,1],x[2,2]) > prior_tol})))
     else
       include_idx = 1:nrow(res$alpha)
 

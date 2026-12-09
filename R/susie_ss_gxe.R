@@ -34,6 +34,10 @@
 #'   iterations. \code{"pip"} stops when no posterior inclusion probability
 #'   changes by more than \code{tol}.
 #'
+#' @param ld_R,R_finite Used by \code{\link{susie_rss_gxe}} for the
+#'   finite-panel correction; see there. \code{ld_R} is the p by p LD
+#'   matrix from which \code{XtX}, \code{XtZ} and \code{ZtZ} were built.
+#'
 #' @param r_tol Tolerance level for eigenvalue check of positive
 #'   semidefinite matrix of R.
 #'
@@ -71,7 +75,9 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
                             convergence_method = c("elbo","pip"),
                             verbose = FALSE, track_fit = FALSE,
                             check_input = FALSE, refine = FALSE,
-                            check_prior = FALSE, n_purity = 100, ...) {
+                            check_prior = FALSE, n_purity = 100,
+                            ld_R = NULL, R_finite = NULL,
+                            ...) {
 
   # Check for use of arguments that are now deprecated.
   args <- list(...)
@@ -79,6 +85,28 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
     stop("susie_suff_stat no longer accepts inputs bhat, shat, R or var_y; ",
          "these inputs are now accepted by susie_rss instead")
   convergence_method = match.arg(convergence_method)
+
+  # Not supported for now; stop rather than ignore it silently.
+  if (!is.null(args$R_mismatch) && !identical(args$R_mismatch,"none"))
+    stop("R_mismatch is not supported in this version; only R_finite is")
+  if (isTRUE(args$Q_art))
+    stop("Q_art is not computed in this version")
+  if (!is.null(R_finite)) {
+
+    # As in susieR 2.0, where the default tolerance is 1e-4.
+    if (missing(tol))
+      tol = 1e-4
+    if (is.null(ld_R))
+      stop("R_finite requires the LD matrix; please use susie_rss_gxe")
+    if (standardize)
+      stop("R_finite requires standardize = FALSE")
+    if (convergence_method == "elbo") {
+      warning_message("With R_finite the ELBO is not computed; convergence ",
+                      "is checked on the PIPs (convergence_method = \"pip\").",
+                      style = "hint")
+      convergence_method = "pip"
+    }
+  }
 
   # Process input estimate_prior_method.
   estimate_prior_method = match.arg(estimate_prior_method)
@@ -287,14 +315,26 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
   chisq = chisq_tmp[1:p]+chisq_tmp[(p+1):(2*p)]
   chisqm = max(abs(chisq[!is.nan(chisq)]))
 
+  # Finite-panel correction (R_finite).
+  mm = NULL
+  if (!is.null(R_finite)) {
+    mm = mismatch_setup_gxe(ld_R,attr(KtK,"dXtX"),attr(KtK,"dXtZ"),
+                            attr(KtK,"dZtZ"),R_finite)
+  }
+
+  # State before the first iteration, for the convergence check under R_finite.
+  alpha_history = list(s$alpha)
+  pip_history = list(susie_get_pip(s,prune_by_cs = FALSE,prior_tol = prior_tol))
+
   #Sys.time()
   for (i in 1:max_iter) {
     if (verbose)
       {cat(paste0("iter: ", i, "\n"))}
     if (track_fit)
       tracking[[i]] = susie_slim(s)
-    system.time({s = update_each_effect_ss_gxe(KtK,KtK_inv,Xty,s,estimate_prior_variance,
-                              estimate_prior_method,check_null_threshold)})
+    s = update_each_effect_ss_gxe(KtK,KtK_inv,Xty,s,estimate_prior_variance,
+                              estimate_prior_method,check_null_threshold,
+                              mm = mm)
     if(check_prior){
       if(any(unlist(s$V) > 100*(chisqm^2))){
         stop('The estimated prior variance is unreasonably large.
@@ -304,16 +344,19 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
     }
     pip = susie_get_pip(s,prune_by_cs = FALSE,prior_tol = prior_tol)
     max_pip[i+1] = max(abs(pip-s$pip_tmp))
-    if (verbose) # Need KL
-      {cat(paste0("objective: ",get_objective_ss_gxe(KtK,Xty,s,yty,n), "\n"))}
+    if (is.null(mm)) {
+      if (verbose) # Need KL
+        {cat(paste0("objective: ",get_objective_ss_gxe(KtK,Xty,s,yty,n), "\n"))}
 
-    # Compute objective before updating residual variance because part
-    # of the objective s$kl has already been computed under the
-    # residual variance before the update.
-    elbo[i+1] = get_objective_ss_gxe(KtK,Xty,s,yty,n)
-    if(is.infinite(elbo[i+1])){
-      stop('The objective becomes infinite. Please check the input.')
-    }
+      # Compute objective before updating residual variance because part
+      # of the objective s$kl has already been computed under the
+      # residual variance before the update.
+      elbo[i+1] = get_objective_ss_gxe(KtK,Xty,s,yty,n)
+      if(is.infinite(elbo[i+1])){
+        stop('The objective becomes infinite. Please check the input.')
+      }
+    } else if (verbose)
+      cat(paste0("max PIP change: ",signif(max_pip[i+1],4),"\n"))
 
     s$pip_tmp = pip
 
@@ -325,6 +368,21 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
         elbo_decreased = TRUE
       if ((elbo[i+1] - elbo[i]) < tol) {
         s$converged = TRUE
+        break
+      }
+    } else if (!is.null(mm)) {
+
+      # As in susieR 2.0: stop when neither alpha nor the PIPs change by more
+      # than tol, or when the fit cycles with a period of up to 5 iterations
+      # (alpha is then averaged over the cycle).
+      cyc = check_alpha_pip_cycle_gxe(s,pip,alpha_history,pip_history,tol)
+      max_pip[i+1] = cyc$diff
+      alpha_history = cyc$alpha_history
+      pip_history = cyc$pip_history
+      if (!is.null(cyc$reason)) {
+        s$alpha = cyc$alpha
+        s$converged = TRUE
+        s$convergence_reason = cyc$reason
         break
       }
     } else if (max_pip[i+1] < tol) {
@@ -360,6 +418,20 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
   s$max_pip = max_pip
   s$elbo = elbo
   s$niter = i
+  if (!is.null(mm)) {
+
+    # The ELBO does not include the finite-panel terms, so it is not reported.
+    s$elbo = rep(as.numeric(NA),i)
+    s$KL = rep(as.numeric(NA),nrow(s$alpha))
+    s$R_finite_diagnostics = list(
+      B = mm$B,
+      p = p,
+      effective_rank = mm$effective_rank,
+      r_over_B = mm$r_over_B,
+      Rhat_diag_deviation = abs(diag(as.matrix(ld_R)) - 1),
+      per_variable_penalty = s$per_variable_penalty)
+    s$per_variable_penalty = NULL
+  }
 
   if (is.null(s$converged)) {
     warning(paste("IBSS algorithm did not converge in",max_iter,"iterations!
@@ -372,7 +444,7 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
 
   # Compute intercept.
   s$intercept = y_mean -
-    sum(X_colmeans * (colSums(rep(s$alpha, each = 2) * s$mu)/s$X_column_scale_factors))
+    sum(X_colmeans * (colSums(rep(s$alpha, 2) * s$mu)/s$X_column_scale_factors))
 
 
   if (track_fit)
@@ -391,6 +463,19 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
                             check_symmetric = FALSE,
                             n_purity = n_purity)
     s$pip = susie_get_pip(s,prune_by_cs = FALSE,prior_tol = prior_tol)
+  }
+
+  if (!is.null(mm)) {
+    s = summarize_bf_attenuation_gxe(s)
+    s$R_bf_attenuation = NULL
+
+    # As in susieR 2.0 with R_mismatch = "none", where there is no artifact flag.
+    d = s$R_finite_diagnostics
+    d$R_reliability_flag = isTRUE(d$R_sensitivity_flag)
+    if (d$R_reliability_flag)
+      warning_message("R_reliability_flag is TRUE: the result of this region ",
+                      "is sensitive to the finite-panel correction.")
+    s$R_finite_diagnostics = d
   }
 
   if (!is.null(colnames(KtK))) {
