@@ -87,7 +87,7 @@ estimated prior variance becomes unreasonably large (comparing with
   cycles with a period of up to 5 iterations (\code{alpha} is then
   averaged over the cycle; see \code{convergence_reason} in the output).
 
-  \code{Inf} drops the finite-panel term; \code{FALSE} is the same as \code{NULL}.
+  \code{FALSE} is the same as \code{NULL}.
   Note that the variance formula is the one of susieR 2.0, which treats
   \code{R} like a sample covariance matrix; for a correlation matrix it
   overstates the error at SNPs in high LD with the other effects, so the

@@ -11,24 +11,20 @@
 #   compare likelihood between current estimate and zero the null
 # @param mm NULL, or the list made by mismatch_setup_gxe: turns on the
 #   finite-panel correction (see rmismatch_gxe.R)
-# @param effects which single effects to update (default: all)
 #
 #' @importFrom Matrix diag
 update_each_effect_ss_gxe = function (XtX, XtX_inv, Xty, s_init,
                                   estimate_prior_variance = FALSE,
                                   estimate_prior_method = "optim",
-                                  check_null_threshold = 0, mm = NULL,
-                                  effects = NULL) {
+                                  check_null_threshold = 0, mm = NULL) {
   if (!estimate_prior_variance)
     estimate_prior_method = "none"
 
   # Repeat for each effect to update.
   s = s_init
   L = nrow(s$alpha)
-  if (is.null(effects))
-    effects = seq_len(L)
   if (L > 0) {
-    for (l in effects) {
+    for (l in 1:L) {
       #message(paste0("L = ", l))
       # Remove lth effect from fitted values.
       s$XtXr = s$XtXr - XtX %*% (rep(s$alpha[l,], 2) * s$mu[l,])

@@ -122,10 +122,8 @@ test_that("with one degree of freedom the covariance is the susieR formula", {
   expect_true(all(S$ee == 0 & S$ge == 0))
 })
 
-test_that("R_finite = FALSE is off, Inf is allowed", {
+test_that("R_finite = FALSE is off, Inf is an error", {
   d = sim_region(4)
-  f0 = fit(d,convergence_method = "pip")
   expect_null(fit(d,R_finite = FALSE,convergence_method = "pip")$R_finite_diagnostics)
-  fi = fit(d,R_finite = Inf,tol = 1e-3)
-  expect_equal(fi$pip,f0$pip,tolerance = 1e-3)
+  expect_error(fit(d,R_finite = Inf),"positive number")
 })

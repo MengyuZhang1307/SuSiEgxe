@@ -27,7 +27,7 @@ single_effect_regression_ss_gxe =
   betahat = c(b1, b2)
 
   # Per-SNP 2 x 2 sampling covariance of betahat, as three p-vectors. By
-  # default residual_variance * Sigma_j; the LD mismatch correction (R_finite)
+  # default residual_variance * Sigma_j; the finite-panel correction (R_finite)
   # passes a larger one through shat2.
   inflated = !is.null(shat2)
   if (is.null(shat2))
@@ -83,7 +83,7 @@ single_effect_regression_ss_gxe =
   lbf_model = maxlpo + log(weighted_sum_w) # Analogue of loglik in the
                                            # non-summary case.
 
-  # Log BF the same SER would give without the LD mismatch correction; used
+  # Log BF the same SER would give without the finite-panel correction; used
   # for the BF attenuation diagnostic.
   lbf_nominal = NULL
   if (inflated)

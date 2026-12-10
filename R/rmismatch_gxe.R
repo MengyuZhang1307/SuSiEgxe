@@ -29,19 +29,18 @@
 # Set up the list carried through the fit. ld_R is the p x p LD matrix; a, c, d
 # are diag(XtX), diag(XtZ), diag(ZtZ).
 mismatch_setup_gxe = function (ld_R, a, c, d, R_finite) {
-  if (!is.numeric(R_finite) || length(R_finite) != 1 || is.na(R_finite) ||
+  if (!is.numeric(R_finite) || length(R_finite) != 1 || !is.finite(R_finite) ||
       R_finite <= 0)
     stop("R_finite must be a single positive number: the number of samples ",
-         "in the LD reference panel (Inf for no finite-panel term)")
+         "in the LD reference panel")
   if (any(c < 0))
     stop("R_finite requires diag(XtZ) >= 0")
   p = length(a)
   if (nrow(ld_R) != p || ncol(ld_R) != p)
     stop("ld_R must be a p by p matrix")
   frob = sum(ld_R * ld_R)
-  # Debiased, as in susieR; no debiasing in the limit B = Inf.
-  frob_db = if (is.infinite(R_finite)) frob else
-    (R_finite * frob - p^2) / (R_finite + 1)
+  # Debiased, as in susieR.
+  frob_db = (R_finite * frob - p^2) / (R_finite + 1)
   eff_rank = p^2 / max(frob_db,1)
   list(R = ld_R, sa = sqrt(a), sc = sqrt(c), sd = sqrt(d), B = R_finite,
        effective_rank = eff_rank, r_over_B = eff_rank / R_finite)
