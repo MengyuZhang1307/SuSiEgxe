@@ -1,3 +1,8 @@
+# Parts of this file are adapted from susieR
+# (https://github.com/stephenslab/susieR), BSD 3-clause license,
+# Copyright (c) 2017-2022 Gao Wang, Peter Carbonetto, Yuxin Zou, Kaiqian Zhang,
+# Matthew Stephens. See inst/COPYRIGHTS.
+
 #' @title Single effect regression
 #'
 #' @param Xty A 2p-vector.

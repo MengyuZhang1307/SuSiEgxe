@@ -10,6 +10,7 @@ Imports:
     crayon,
     mvtnorm
 License: GPL (>= 3)
+Copyright: See inst/COPYRIGHTS for code adapted from susieR
 Encoding: UTF-8
 Suggests:
     knitr,

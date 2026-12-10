@@ -1,3 +1,8 @@
+# Parts of this file are adapted from susieR
+# (https://github.com/stephenslab/susieR), BSD 3-clause license,
+# Copyright (c) 2017-2022 Gao Wang, Peter Carbonetto, Yuxin Zou, Kaiqian Zhang,
+# Matthew Stephens. See inst/COPYRIGHTS.
+
 # @title update each effect once
 # @param XtX a 2p by 2p matrix
 # @param XtX_inv a return object of function S_inverse_crossprod

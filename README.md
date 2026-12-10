@@ -26,7 +26,7 @@ The current version is 0.2.0 (Oct 3, 2026). See the vignette (`vignette("SuSiEgx
 
 ## License
 
-This software is licensed under GPL-3.
+This software is licensed under GPL-3. Parts of the code are adapted from [susieR](https://github.com/stephenslab/susieR) (BSD 3-clause license); see `inst/COPYRIGHTS`.
 
 ## Preprints
 doi: https://doi.org/10.1101/2025.10.06.25337440

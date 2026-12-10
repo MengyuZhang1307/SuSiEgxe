@@ -1,3 +1,8 @@
+# Parts of this file are adapted from susieR
+# (https://github.com/stephenslab/susieR), BSD 3-clause license,
+# Copyright (c) 2017-2022 Gao Wang, Peter Carbonetto, Yuxin Zou, Kaiqian Zhang,
+# Matthew Stephens. See inst/COPYRIGHTS.
+
 #' @title Sum of Single Effects (SuSiE) Regression using Summary Statistics from Gene by Environment (GxE) Interaction
 #'
 #' @description \code{susie_rss_gxe} performs variable selection under a

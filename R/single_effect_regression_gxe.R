@@ -1,3 +1,7 @@
+# Parts of this file are adapted from susieR
+# (https://github.com/stephenslab/susieR), BSD 3-clause license,
+# Copyright (c) 2017-2022 Gao Wang, Peter Carbonetto, Yuxin Zou, Kaiqian Zhang,
+# Matthew Stephens. See inst/COPYRIGHTS.
 
 optimize_prior_variance = function (optimize_V, betahat, shat2, prior_weights,
                                     alpha = NULL, post_mean2 = NULL,

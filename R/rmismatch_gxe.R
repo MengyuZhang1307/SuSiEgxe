@@ -1,3 +1,9 @@
+# check_alpha_pip_cycle_gxe, summarize_bf_attenuation_gxe and the effective rank
+# in mismatch_setup_gxe are adapted from susieR 2.0
+# (https://github.com/stephenslab/susieR), BSD 3-clause license,
+# Copyright (c) 2017-2022 Gao Wang, Peter Carbonetto, Yuxin Zou, Kaiqian Zhang,
+# Matthew Stephens. See inst/COPYRIGHTS.
+
 # Finite reference panel correction for the 2-df model.
 #
 # This follows the R_finite option of susieR 2.0, extended to the 2-df
