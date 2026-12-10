@@ -26,14 +26,12 @@ single_effect_regression_ss_gxe =
   p = length(XtX_inv$dXtX)
   x1 = Xty[1:p]; x2 = Xty[p+(1:p)]
 
-  # betahat_j = Sigma_j * Xty_j, Sigma_j = (Kj'Kj)^{-1}.
+  # Effect estimates of each SNP.
   b1 = XtX_inv$dXtX * x1 + XtX_inv$dXtZ * x2
   b2 = XtX_inv$dXtZ * x1 + XtX_inv$dZtZ * x2
   betahat = c(b1, b2)
 
-  # Per-SNP 2 x 2 sampling covariance of betahat, as three p-vectors. By
-  # default residual_variance * Sigma_j; the finite-panel correction (R_finite)
-  # passes a larger one through shat2.
+  # Sampling covariance of each SNP (given by shat2 under R_finite).
   inflated = !is.null(shat2)
   if (is.null(shat2))
     shat2 = list(a = residual_variance*XtX_inv$dXtX,
@@ -71,8 +69,7 @@ single_effect_regression_ss_gxe =
   weighted_sum_w = sum(w_weighted)
   alpha = w_weighted / weighted_sum_w
 
-  # Posterior for each SNP, with W_j = V (shat2_j + V)^{-1}:
-  #   mean = W_j betahat_j,  variance = W_j shat2_j.
+  # Posterior mean and covariance of each SNP.
   ta = shat2$a + V[1,1]; tb = shat2$b + V[1,2]; tc = shat2$c + V[2,2]
   detT = ta*tc - tb^2
   w11 = (V[1,1]*tc - V[1,2]*tb)/detT; w12 = (V[1,2]*ta - V[1,1]*tb)/detT
@@ -88,8 +85,7 @@ single_effect_regression_ss_gxe =
   lbf_model = maxlpo + log(weighted_sum_w) # Analogue of loglik in the
                                            # non-summary case.
 
-  # Log BF the same SER would give without the finite-panel correction; used
-  # for the BF attenuation diagnostic.
+  # Log BF without the correction (diagnostic).
   lbf_nominal = NULL
   if (inflated)
     lbf_nominal = lbf_2df(betahat, residual_variance*XtX_inv$dXtX,

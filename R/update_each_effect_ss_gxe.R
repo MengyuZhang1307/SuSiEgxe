@@ -14,8 +14,7 @@
 #   variance, 'optim' or 'EM'.
 # @param check_null_threshold float a threshold on the log scale to
 #   compare likelihood between current estimate and zero the null
-# @param mm NULL, or the list made by mismatch_setup_gxe: turns on the
-#   finite-panel correction (see rmismatch_gxe.R)
+# @param mm inputs of the finite-panel correction, or NULL for no correction
 #
 #' @importFrom Matrix diag
 update_each_effect_ss_gxe = function (XtX, XtX_inv, Xty, s_init,
@@ -38,19 +37,19 @@ update_each_effect_ss_gxe = function (XtX, XtX_inv, Xty, s_init,
       if(length(Xty)!=length(s$XtXr)) stop("Length of Xty and XtXr do not match")
       XtR = Xty - s$XtXr #length of 2p
 
-      # Finite-panel correction: larger sampling covariance where the other
-      # effects predict a large signal.
+      # Finite-panel correction.
       shat2 = NULL
       if (!is.null(mm)) {
+        # Posterior means of the other effects.
         A = s$alpha[-l,,drop = FALSE]
         b_minus_l = colSums(cbind(A,A) * s$mu[-l,,drop = FALSE])
+        # B times the covariance of the LD error.
         S = mismatch_cov_gxe(mm,b_minus_l,as.vector(s$XtXr))
         kappa = 1/mm$B
+        # New sampling covariance of each SNP.
         shat2 = inflate_shat2_gxe(XtX_inv,S,kappa,s$sigma2)
 
-        # Relative increase of the sampling variance, averaged over the two
-        # dimensions: kappa * tr(Sigma_j S_j) / (2 sigma2). With one degree of
-        # freedom this is the inflation factor minus 1.
+        # Relative increase of the variance (diagnostic).
         s$per_variable_penalty = kappa * (XtX_inv$dXtX*S$gg +
           2*XtX_inv$dXtZ*S$ge + XtX_inv$dZtZ*S$ee) / (2*s$sigma2)
       }
@@ -67,7 +66,7 @@ update_each_effect_ss_gxe = function (XtX, XtX_inv, Xty, s_init,
       s$lbf_variable[l,] = res$lbf
       if (!is.null(res$lbf_nominal)) {
 
-        # BF attenuation: how much the correction lowered each log BF.
+        # How much the correction lowered each log BF (diagnostic).
         if (is.null(s$R_bf_attenuation))
           s$R_bf_attenuation = matrix(as.numeric(NA),L,length(res$lbf))
         atten = pmax(res$lbf_nominal - res$lbf,0)

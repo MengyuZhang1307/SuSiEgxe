@@ -39,9 +39,8 @@
 #'   iterations. \code{"pip"} stops when no posterior inclusion probability
 #'   changes by more than \code{tol}.
 #'
-#' @param ld_R,R_finite Used by \code{\link{susie_rss_gxe}} for the
-#'   finite-panel correction; see there. \code{ld_R} is the p by p LD
-#'   matrix from which \code{XtX}, \code{XtZ} and \code{ZtZ} were built.
+#' @param ld_R,R_finite LD matrix and reference panel size, passed by
+#'   \code{\link{susie_rss_gxe}}.
 #'
 #' @param r_tol Tolerance level for eigenvalue check of positive
 #'   semidefinite matrix of R.
@@ -91,14 +90,14 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
          "these inputs are now accepted by susie_rss instead")
   convergence_method = match.arg(convergence_method)
 
-  # Not supported for now; stop rather than ignore it silently.
+  # Options that are not supported.
   if (!is.null(args$R_mismatch) && !identical(args$R_mismatch,"none"))
     stop("R_mismatch is not supported in this version; only R_finite is")
   if (isTRUE(args$Q_art))
     stop("Q_art is not computed in this version")
   if (!is.null(R_finite)) {
 
-    # As in susieR 2.0, where the default tolerance is 1e-4.
+    # Default tolerance under R_finite.
     if (missing(tol))
       tol = 1e-4
     if (is.null(ld_R))
@@ -320,14 +319,14 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
   chisq = chisq_tmp[1:p]+chisq_tmp[(p+1):(2*p)]
   chisqm = max(abs(chisq[!is.nan(chisq)]))
 
-  # Finite-panel correction (R_finite).
+  # Inputs of the finite-panel correction.
   mm = NULL
   if (!is.null(R_finite)) {
     mm = mismatch_setup_gxe(ld_R,attr(KtK,"dXtX"),attr(KtK,"dXtZ"),
                             attr(KtK,"dZtZ"),R_finite)
   }
 
-  # State before the first iteration, for the convergence check under R_finite.
+  # Starting state for the convergence check.
   alpha_history = list(s$alpha)
   pip_history = list(susie_get_pip(s,prune_by_cs = FALSE,prior_tol = prior_tol))
 
@@ -377,9 +376,7 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
       }
     } else if (!is.null(mm)) {
 
-      # As in susieR 2.0: stop when neither alpha nor the PIPs change by more
-      # than tol, or when the fit cycles with a period of up to 5 iterations
-      # (alpha is then averaged over the cycle).
+      # Convergence under R_finite.
       cyc = check_alpha_pip_cycle_gxe(s,pip,alpha_history,pip_history,tol)
       max_pip[i+1] = cyc$diff
       alpha_history = cyc$alpha_history
@@ -425,7 +422,7 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
   s$niter = i
   if (!is.null(mm)) {
 
-    # The ELBO does not include the finite-panel terms, so it is not reported.
+    # The ELBO is not used under R_finite.
     s$elbo = rep(as.numeric(NA),i)
     s$KL = rep(as.numeric(NA),nrow(s$alpha))
     s$R_finite_diagnostics = list(
@@ -474,7 +471,7 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
     s = summarize_bf_attenuation_gxe(s)
     s$R_bf_attenuation = NULL
 
-    # As in susieR 2.0 with R_mismatch = "none", where there is no artifact flag.
+    # Warn if a CS is sensitive to the correction.
     d = s$R_finite_diagnostics
     d$R_reliability_flag = isTRUE(d$R_sensitivity_flag)
     if (d$R_reliability_flag)
