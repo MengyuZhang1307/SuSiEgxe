@@ -11,7 +11,8 @@
 # @param estimate_prior_variance boolean indicating whether to
 #   estimate prior variance
 # @param estimate_prior_method The method used for estimating prior
-#   variance, 'optim' or 'EM'.
+#   variance, 'optim', 'EM' (closed-form update of the 2 x 2 prior from
+#   the posterior second moments, with susieR's null check) or 'simple'.
 # @param check_null_threshold float a threshold on the log scale to
 #   compare likelihood between current estimate and zero the null
 # @param mm inputs of the finite-panel correction, or NULL for no correction

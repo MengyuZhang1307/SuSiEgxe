@@ -118,8 +118,6 @@ susie_suff_stat_gxe = function (XtX, XtZ, ZtZ, Xty, yty, n,
   if (estimate_residual_variance)
     stop("estimate_residual_variance = TRUE is not supported in this version; ",
          "the residual variance is held fixed")
-  if (estimate_prior_variance && estimate_prior_method == "EM")
-    stop("estimate_prior_method = \"EM\" is not supported in this version; use \"optim\"")
   if (!missing(s_init) && !is.null(s_init))
     stop("s_init is not supported in this version")
   if (refine)

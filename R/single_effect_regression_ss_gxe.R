@@ -21,8 +21,6 @@ single_effect_regression_ss_gxe =
             optimize_V = c("none", "optim", "uniroot", "EM", "simple"),
             check_null_threshold = 0, shat2 = NULL) {
   optimize_V = match.arg(optimize_V)
-  if (optimize_V == "EM")
-    stop("optimize_V = \"EM\" is not supported")
   p = length(XtX_inv$dXtX)
   x1 = Xty[1:p]; x2 = Xty[p+(1:p)]
 
@@ -41,7 +39,7 @@ single_effect_regression_ss_gxe =
   if (is.null(prior_weights))
     prior_weights = rep(1/p,p)
 
-  if (optimize_V != "none")
+  if (optimize_V %in% c("optim", "uniroot", "simple"))
     V = optimize_prior_variance(optimize_V,betahat,shat2,prior_weights,
                                 alpha = NULL,post_mean2 = NULL,V_init = V,
                                 check_null_threshold = check_null_threshold)
@@ -91,6 +89,25 @@ single_effect_regression_ss_gxe =
     lbf_nominal = lbf_2df(betahat, residual_variance*XtX_inv$dXtX,
                           residual_variance*XtX_inv$dXtZ,
                           residual_variance*XtX_inv$dZtZ, V)
+
+  # EM update of the 2 x 2 prior covariance (as susieR's "EM" option, which
+  # sets V = sum(alpha * post_mean2)): with b = gamma * beta and
+  # beta ~ N(0, V), the complete-data MLE of V is E[beta beta'], i.e. the
+  # posterior second moment averaged over SNPs with weights alpha. Done
+  # after the posterior, so the posterior above uses the current V and
+  # the new V is used at the next iteration. Under R_finite pv** already
+  # use the inflated shat2. The result is a sum of PSD matrices, so it is
+  # PSD. Null check as in susieR: V = 0 if it does not improve the SER
+  # log-likelihood by more than check_null_threshold.
+  if (optimize_V == "EM") {
+    v11 = sum(alpha*(m1^2 + pv11))
+    v12 = sum(alpha*(m1*m2 + pv12))
+    v22 = sum(alpha*(m2^2 + pv22))
+    V = matrix(c(v11, v12, v12, v22), ncol = 2)
+    if (ser_loglik_V(matrix(0, 2, 2), betahat, shat2, prior_weights) +
+        check_null_threshold >= ser_loglik_V(V, betahat, shat2, prior_weights))
+      V = matrix(0, 2, 2)
+  }
 
   return(list(alpha = alpha,mu = post_mean,mu2 = post_mean_2,lbf = lbf,
               V = V,lbf_model = lbf_model,lbf_nominal = lbf_nominal))

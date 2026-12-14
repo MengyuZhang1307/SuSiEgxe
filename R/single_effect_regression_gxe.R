@@ -12,20 +12,35 @@ optimize_prior_variance = function (optimize_V, betahat, shat2, prior_weights,
   p = length(betahat)/2
   if (optimize_V != "simple") {
     if(optimize_V == "optim") {
-#c(log(c(max(c((betahat[1:p]^2-diag(shat2)[1:p]), 1)), max(c((betahat[(p+1):(2*p)]^2-diag(shat2)[(p+1):(2*p)]), 1)))),-0.1)
-      lV = optim(par = c(log(c(2, 4)),-0.02/sqrt(2*4)), # log a, log c, and rho
-          fn = neg.loglik.logscale,betahat = betahat,shat2 = shat2,
-          prior_weights = prior_weights,method = "L-BFGS-B",
-          lower = c(-30, -30, -1),
-          upper = c(15, 15, 1)
-	       )$par
+      # Starting values (2026-12-14). Was a fixed start at V = (2, 4),
+      # rho ~ 0, which on the per-allele scale (true V ~ 0.01) let L-BFGS-B
+      # run to the lower bound (V -> 0) for weaker effects. Now, as in
+      # susieR (start at max(betahat^2 - shat2)), a moment estimate per
+      # component, and the current V; the better optimum is kept. No floor
+      # of 1 as in susieR: effects here are not on a standardized scale.
+      # rho is kept inside (-0.99, 0.99) so V stays non-singular.
+      sv = shat2_blocks(shat2, p)
+      starts = list(c(log(max(max(betahat[1:p]^2 - sv$a), 1e-8)),
+                      log(max(max(betahat[p + (1:p)]^2 - sv$c), 1e-8)), 0))
+      if (is.finite(lV_repara[1]) && is.finite(lV_repara[2]))
+        starts[[2]] = c(lV_repara[1:2], max(min(lV_repara[3], 0.99), -0.99))
+      best = NULL
+      for (st in starts) {
+        o = tryCatch(optim(par = st, fn = neg.loglik.logscale, betahat = betahat,
+                           shat2 = shat2, prior_weights = prior_weights,
+                           method = "L-BFGS-B", lower = c(-30, -30, -0.99),
+                           upper = c(15, 15, 0.99)),
+                     error = function (e) NULL)
+        if (!is.null(o) && is.finite(o$value) && (is.null(best) || o$value < best$value))
+          best = o
+      }
+      lV = if (is.null(best)) lV_repara else best$par
       ## if the estimated one is worse than current one, don't change it.
       if(neg.loglik.logscale(lV, betahat = betahat,shat2 = shat2,prior_weights = prior_weights) >
          neg.loglik.logscale(lV_repara, betahat = betahat,
                              shat2 = shat2, prior_weights = prior_weights)){
         lV = lV_repara
       }
-      #V = exp(lV)
       log_a = lV[1]
       log_c = lV[2]
       rho = lV[3]
@@ -169,6 +184,20 @@ shat2_blocks = function (shat2, p) {
 
 # Vectorised log Bayes factor of the 2-df SER for all p SNPs at once:
 #   log N2(bhat_j; 0, S_j + V) - log N2(bhat_j; 0, S_j),  S_j = [[a_j, b_j], [b_j, c_j]]
+# SER log-likelihood (log of the prior-weighted average BF) for a 2 x 2
+# prior covariance V given as a matrix; V = 0 gives the null (BF = 1).
+ser_loglik_V = function (V, betahat, shat2, prior_weights) {
+  p = length(betahat)/2
+  sv = shat2_blocks(shat2, p)
+  lbf = lbf_2df(betahat, sv$a, sv$b, sv$c, V)
+  inf_ind = which(is.infinite(sv$a) | is.infinite(sv$b) | is.infinite(sv$c))
+  if (length(inf_ind) > 0) lbf[inf_ind] = 0
+  lbf[is.nan(lbf)] = 0
+  lpo = lbf + log(prior_weights + sqrt(.Machine$double.eps))
+  m = max(lpo)
+  m + log(sum(exp(lpo - m)))
+}
+
 lbf_2df = function (betahat, a, b, c, V) {
   p  = length(a)
   b1 = betahat[1:p]; b2 = betahat[p + (1:p)]
